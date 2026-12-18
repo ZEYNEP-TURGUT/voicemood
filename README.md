@@ -38,8 +38,8 @@ pip install -e .
 ## Yol haritası
 
 - [x] Proje kurulumu
-- [ ] Veri setinin indirilmesi ve incelenmesi
-- [ ] Öznitelik çıkarma (MFCC, log-mel spektrogram)
+- [x] Veri setinin indirilmesi ve incelenmesi
+- [x] Öznitelik çıkarma (MFCC, log-mel spektrogram)
 - [ ] Referans makalenin yeniden üretilmesi (Co-LSTM)
 - [ ] CNN, LSTM, CNN-LSTM karşılaştırması
 - [ ] Konuşmacıdan bağımsız test
