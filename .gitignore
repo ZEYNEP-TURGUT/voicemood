@@ -1,0 +1,26 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# --- Sanal ortam (her bilgisayarda yeniden kurulur) ---
+.venv/
+venv/
+
+# --- Veri seti: GitHub'a yüklenmez, scripts/ ile indirilir ---
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# --- Eğitilmiş model ağırlıkları (büyük dosyalar) ---
+models/*
+!models/.gitkeep
+*.pt
+*.pth
+
+# --- Editör / işletim sistemi ---
+.DS_Store
+.vscode/
+.idea/

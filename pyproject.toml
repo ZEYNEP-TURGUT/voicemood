@@ -1,0 +1,12 @@
+[project]
+name = "voicemood"
+version = "0.1.0"
+description = "Deep learning based speech emotion recognition (RAVDESS, PyTorch)"
+requires-python = ">=3.10"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
