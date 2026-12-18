@@ -1,0 +1,41 @@
+"""parse_filename için testler. Çalıştırmak için: pytest tests/test_data.py -v"""
+
+import pytest
+
+from voicemood.data import parse_filename
+
+
+def test_ornek_dosya():
+    assert parse_filename("03-01-05-02-01-01-12.wav") == {
+        "emotion": "angry",
+        "intensity": "strong",
+        "statement": 1,
+        "repetition": 1,
+        "actor": 12,
+        "gender": "female",
+    }
+
+
+def test_erkek_oyuncu_ve_notr():
+    info = parse_filename("03-01-01-01-02-02-07.wav")
+    assert info["emotion"] == "neutral"
+    assert info["intensity"] == "normal"
+    assert info["statement"] == 2
+    assert info["repetition"] == 2
+    assert info["actor"] == 7
+    assert info["gender"] == "male"
+
+
+@pytest.mark.parametrize(
+    "code, emotion",
+    [("01", "neutral"), ("02", "calm"), ("03", "happy"), ("04", "sad"),
+     ("05", "angry"), ("06", "fearful"), ("07", "disgust"), ("08", "surprised")],
+)
+def test_tum_duygular(code, emotion):
+    assert parse_filename(f"03-01-{code}-01-01-01-01.wav")["emotion"] == emotion
+
+
+def test_klasor_yolu_ile_de_calisir():
+    info = parse_filename("data/raw/RAVDESS/Actor_24/03-01-08-02-02-01-24.wav")
+    assert info["emotion"] == "surprised"
+    assert info["actor"] == 24
