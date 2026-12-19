@@ -5,10 +5,10 @@ Teslim: **25 Aralık 2026, 12.00** (rapor + kod, `ÖğrNo.zip`) · Sunum: en faz
 Her adım aynı döngüyle ilerler:
 
 1. **Anlat** — Claude adımın amacını ve arkasındaki teoriyi anlatır.
-2. **Yaz** — Kodun bir kısmını Claude yazar ve açıklar, bir kısmını sen yazarsın (aşağıda 🧑‍💻 ile işaretli).
+2. **Yaz** — Kodu Claude yazar ve satır satır açıklar. 🧑‍💻 ile işaretli kısımları sen inceler, çalıştırır ve yorumlarsın.
 3. **Çalıştır** — Çıktıları ve grafikleri birlikte yorumlarız.
 4. **Commit + push** — Her adım GitHub'da ayrı bir commit olur.
-5. **Kendini test et** — Adımın sonundaki soruları kendi cümlelerinle cevaplayabiliyorsan o adımı öğrenmişsin demektir. Cevaplar rapor ve sunum için de hazır not olur.
+5. **Kendini test et** — Her adımın sonunda Claude sohbette soru sorar; cevaplarını birlikte değerlendiririz. Cevaplar rapor ve sunum için de hazır not olur.
 
 Simgeler: 🤖 Claude yapar · 🧑‍💻 sen yaparsın · 🔥 PyTorch'ta öğreneceğin konu
 
@@ -58,7 +58,7 @@ Bu adım PyTorch'u gerçekten öğrendiğin adım. Yavaş ilerleyeceğiz.
 - 🔥 **Eğitim döngüsü:** ileri geçiş → kayıp (`CrossEntropyLoss`) → `loss.backward()` → `optimizer.step()` → `optimizer.zero_grad()`
 - 🔥 `model.train()` ile `model.eval()` arasındaki fark, `torch.no_grad()`, modeli kaydetmek ve yüklemek (`state_dict`)
 - 🤖 `src/voicemood/train.py`: genel eğitim döngüsü (ilk sürümünü birlikte satır satır yazacağız)
-- 🧑‍💻 **Co-LSTM modelini sen yaz:** Makaledeki mimari tablosu ve benim verdiğim iskelet üzerinden (Conv1d 128-256-256-512 → 2×LSTM 256 → Dense 8)
+- 🤖 **Co-LSTM modeli** (makaledeki mimari: Conv1d 128-256-256-512 → 2×LSTM 256 → Dense 8); 🧑‍💻 katman katman tensör boyutlarını takip et
 - 🤖 Makalenin kurulumu: RAVDESS + TESS, zamana göre ortalama MFCC-40, rastgele %80/20 bölme. Karşılaştırma için SVM ve RF (scikit-learn)
 - Çıktı: Makalenin Tablo 2'si ile karşılaştırma tablosu (bizim sonuç ve makaledeki %86.77)
 

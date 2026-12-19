@@ -8,11 +8,16 @@
               └─ fix_length → tam 3 saniye (48.000 örnek)
                   ├─ log_mel_spectrogram → [64 mel bandı × 301 zaman çerçevesi]  (Adım 4'teki modeller)
                   ├─ mfcc                → [40 katsayı × 301 zaman çerçevesi]
-                  └─ mfcc_mean           → [40]  (referans makalenin yöntemi, Adım 3)
+                  └─ mfcc_mean           → [40]  (zaman ortalaması)
+
+Referans makalenin yöntemi ayrı bir yoldan gider (bkz. paper_mfcc_mean, Adım 3):
+
+    .wav → 22.05 kHz → 30–2700 Hz bant geçiren filtre → 40 MFCC → zaman ortalaması → [40]
 """
 
 import librosa
 import numpy as np
+import scipy.signal
 
 # --- Varsayılan parametreler (raporda "Metot" bölümüne aynen yazılacak) ---
 SAMPLE_RATE = 16_000   # Hz. Konuşmanın önemli bilgisi < 8 kHz'te; Nyquist: 16 kHz yeterli
@@ -105,3 +110,33 @@ def mfcc_mean(y, sr=SAMPLE_RATE, n_mfcc=N_MFCC):
     alçaldığını artık bilemeyiz. Bunun etkisini Adım 3 ve 4'te karşılaştıracağız.
     """
     return mfcc(y, sr=sr, n_mfcc=n_mfcc).mean(axis=1)
+
+
+# ---------------------------------------------------------------------------
+# Referans makalenin öznitelik çıkarma yöntemi (Öztürk & Pashaei, 2021)
+# ---------------------------------------------------------------------------
+# Makale yalnızca şunları söylüyor: librosa, 40 MFCC, zaman boyunca ortalama ve
+# "30Khz ile 2700Khz arası" bant geçiren filtre. 2700 kHz ses için anlamsız
+# (insan kulağı ~20 kHz'e kadar duyar), bu yüzden bunu 30–2700 Hz olarak yorumluyoruz.
+# Örnekleme hızı belirtilmediği için librosa'nın varsayılanını (22.050 Hz) kullanıyoruz.
+# Kayıtlar kırpılmıyor ve sabit uzunluğa getirilmiyor: ortalama zaten her
+# uzunluktaki kaydı 40 sayıya indiriyor.
+PAPER_SAMPLE_RATE = 22_050
+PAPER_BAND_HZ = (30, 2700)
+
+
+def bandpass(y, sr, low=PAPER_BAND_HZ[0], high=PAPER_BAND_HZ[1], order=4):
+    """Bant geçiren filtre: yalnızca [low, high] Hz arasındaki frekansları bırakır.
+
+    Butterworth filtresi geçirdiği bantta düz bir yanıt verir. sosfiltfilt sinyali
+    önce ileri sonra geri filtreler, böylece faz kayması (zamanda gecikme) oluşmaz.
+    """
+    sos = scipy.signal.butter(order, [low, high], btype="bandpass", fs=sr, output="sos")
+    return scipy.signal.sosfiltfilt(sos, y).astype(np.float32)
+
+
+def paper_mfcc_mean(path, sr=PAPER_SAMPLE_RATE, n_mfcc=N_MFCC):
+    """Makaledeki öznitelik: bant geçiren filtre → 40 MFCC → zaman ortalaması → [40]."""
+    y, _ = librosa.load(path, sr=sr, mono=True)
+    y = bandpass(y, sr)
+    return librosa.feature.mfcc(y=y, sr=sr, n_mfcc=n_mfcc).mean(axis=1).astype(np.float32)

@@ -35,12 +35,31 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
+## Kullanım
+
+```bash
+# Veri setleri (RAVDESS konuşma, RAVDESS şarkı, TESS) — lisans gereği repoda yok, indirilir
+python scripts/download_data.py
+
+# Adım 1–2: RAVDESS konuşma tablosu ve öznitelikleri
+python scripts/make_metadata.py
+python scripts/extract_features.py
+
+# Adım 3: Referans makalenin yeniden üretimi (Deney 0)
+python scripts/extract_paper_features.py
+python scripts/run_paper_baselines.py     # DT, MLP, KNN, RF, SVM
+python scripts/train_co_lstm.py           # Co-LSTM (PyTorch)
+
+# Testler
+pytest
+```
+
 ## Yol haritası
 
 - [x] Proje kurulumu
 - [x] Veri setinin indirilmesi ve incelenmesi
 - [x] Öznitelik çıkarma (MFCC, log-mel spektrogram)
-- [ ] Referans makalenin yeniden üretilmesi (Co-LSTM)
+- [x] Referans makalenin yeniden üretilmesi (Co-LSTM)
 - [ ] CNN, LSTM, CNN-LSTM karşılaştırması
 - [ ] Konuşmacıdan bağımsız test
 - [ ] Gürültü dayanıklılığı deneyleri

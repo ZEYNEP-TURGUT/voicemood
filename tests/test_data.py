@@ -2,7 +2,7 @@
 
 import pytest
 
-from voicemood.data import parse_filename
+from voicemood.data import parse_filename, parse_tess_filename
 
 
 def test_ornek_dosya():
@@ -39,3 +39,22 @@ def test_klasor_yolu_ile_de_calisir():
     info = parse_filename("data/raw/RAVDESS/Actor_24/03-01-08-02-02-01-24.wav")
     assert info["emotion"] == "surprised"
     assert info["actor"] == 24
+
+
+def test_tess_dosya_adi():
+    assert parse_tess_filename("OAF_back_angry.wav") == {
+        "emotion": "angry", "speaker": "OAF", "word": "back", "gender": "female",
+    }
+
+
+@pytest.mark.parametrize(
+    "name, emotion, speaker",
+    [("YAF_dog_ps.wav", "surprised", "YAF"),
+     ("OAF_late_fear.wav", "fearful", "OAF"),
+     ("OA_bite_neutral.wav", "neutral", "OAF"),     # hatalı adlandırılmış dosya
+     ("YAF_date_Neutral.wav", "neutral", "YAF")],   # büyük harfli duygu adı
+)
+def test_tess_eslemeleri(name, emotion, speaker):
+    info = parse_tess_filename(name)
+    assert info["emotion"] == emotion
+    assert info["speaker"] == speaker

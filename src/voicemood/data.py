@@ -12,6 +12,12 @@ RAVDESS dosya adı 7 alandan oluşur, örnek: 03-01-05-02-01-01-12.wav
                         02 = "Dogs are sitting by the door"
     6     Tekrar        01 = 1. tekrar, 02 = 2. tekrar
     7     Oyuncu        01..24 (tek sayılar erkek, çift sayılar kadın)
+
+TESS dosya adı 3 parçadan oluşur, örnek: OAF_back_angry.wav
+
+    OAF / YAF   Konuşmacı: Older / Younger Adult Female (64 ve 26 yaşında iki kadın)
+    back        Söylenen kelime ("Say the word back" cümlesindeki hedef kelime)
+    angry       Duygu (TESS'te 'sakin' yok; 'ps' = pleasant surprise)
 """
 
 from pathlib import Path
@@ -19,6 +25,17 @@ from pathlib import Path
 import pandas as pd
 
 from voicemood.config import EMOTIONS, RAW_DIR
+
+# TESS duygu adlarını RAVDESS'teki adlara eşle: iki veri seti aynı etiketleri kullansın
+TESS_EMOTIONS = {
+    "neutral": "neutral",
+    "happy": "happy",
+    "sad": "sad",
+    "angry": "angry",
+    "fear": "fearful",
+    "disgust": "disgust",
+    "ps": "surprised",
+}
 
 
 def parse_filename(filename):
@@ -54,6 +71,25 @@ def parse_filename(filename):
     }
 
 
+def parse_tess_filename(filename):
+    """Bir TESS dosya adını çözümler.
+
+    Örnek:
+        >>> parse_tess_filename("OAF_back_angry.wav")
+        {'emotion': 'angry', 'speaker': 'OAF', 'word': 'back', 'gender': 'female'}
+    """
+    speaker, word, emotion = Path(filename).stem.split("_")
+    speaker = speaker.upper()
+    if speaker == "OA":  # veri setindeki tek hatalı adlandırılmış dosya (OA_bite_neutral.wav)
+        speaker = "OAF"
+    return {
+        "emotion": TESS_EMOTIONS[emotion.lower()],
+        "speaker": speaker,
+        "word": word.lower(),
+        "gender": "female",  # TESS'teki iki konuşmacı da kadın
+    }
+
+
 def build_metadata(data_dir=RAW_DIR / "RAVDESS"):
     """Tüm .wav dosyalarını tarar ve her dosya için bir satır içeren tablo oluşturur."""
     rows = []
@@ -62,3 +98,25 @@ def build_metadata(data_dir=RAW_DIR / "RAVDESS"):
         info["path"] = str(path.relative_to(RAW_DIR))  # bilgisayardan bağımsız göreli yol
         rows.append(info)
     return pd.DataFrame(rows)
+
+
+def build_paper_metadata():
+    """Referans makalenin veri setini kurar: RAVDESS konuşma + RAVDESS şarkı + TESS (5252 kayıt).
+
+    Her satırda 'corpus' (hangi veri setinden geldiği) ve 'speaker' (konuşmacı kimliği)
+    sütunları bulunur. Konuşmacı kimliği, Adım 5'te konuşmacıdan bağımsız bölme için gerekli.
+    """
+    speech = build_metadata(RAW_DIR / "RAVDESS").assign(corpus="ravdess_speech")
+    song = build_metadata(RAW_DIR / "RAVDESS_song").assign(corpus="ravdess_song")
+    ravdess = pd.concat([speech, song], ignore_index=True)
+    ravdess["speaker"] = "RAV" + ravdess["actor"].astype(str).str.zfill(2)
+
+    tess_rows = []
+    for path in sorted((RAW_DIR / "TESS").rglob("*.wav")):
+        info = parse_tess_filename(path.name)
+        info["path"] = str(path.relative_to(RAW_DIR))
+        tess_rows.append(info)
+    tess = pd.DataFrame(tess_rows).assign(corpus="tess")
+
+    columns = ["corpus", "speaker", "gender", "emotion", "path"]
+    return pd.concat([ravdess[columns], tess[columns]], ignore_index=True)

@@ -4,7 +4,7 @@ import numpy as np
 
 from voicemood.features import (
     DURATION, N_MELS, N_MFCC, SAMPLE_RATE,
-    fix_length, log_mel_spectrogram, mfcc, mfcc_mean,
+    bandpass, fix_length, log_mel_spectrogram, mfcc, mfcc_mean,
 )
 
 TARGET = int(SAMPLE_RATE * DURATION)  # 48.000 örnek
@@ -31,3 +31,13 @@ def test_oznitelik_boyutlari():
     assert log_mel_spectrogram(y).shape == (N_MELS, frames)
     assert mfcc(y).shape == (N_MFCC, frames)
     assert mfcc_mean(y).shape == (N_MFCC,)
+
+
+def test_bandpass_bant_disini_zayiflatir():
+    sr = 22_050
+    t = np.arange(sr) / sr
+    inside = np.sin(2 * np.pi * 500 * t)      # 500 Hz: bandın içinde
+    outside = np.sin(2 * np.pi * 6000 * t)    # 6 kHz: bandın dışında
+    mid = slice(sr // 4, -sr // 4)            # filtrenin kenarlardaki geçiş etkisini ölçme
+    assert np.std(bandpass(inside, sr)[mid]) > 0.9 * np.std(inside)
+    assert np.std(bandpass(outside, sr)[mid]) < 0.01 * np.std(outside)
