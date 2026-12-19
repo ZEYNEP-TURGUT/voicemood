@@ -29,11 +29,19 @@ class Standardizer:
     Ortalama ve standart sapma YALNIZCA eğitim verisinden hesaplanır (fit), sonra aynı
     değerler test verisine de uygulanır (transform). Test verisinin istatistiklerini
     kullanmak, modelin testten "bilgi sızdırması" (data leakage) olurdu.
+
+    axis: İstatistiğin hangi eksenler boyunca hesaplanacağı.
+        [N, 40] MFCC vektörleri için axis=0        → her katsayının kendi ortalaması
+        [N, 64, 301] spektrogramlar için axis=(0, 2) → her mel bandının kendi ortalaması
+                                                       (tüm kayıtlar ve tüm zaman boyunca)
     """
 
+    def __init__(self, axis=0):
+        self.axis = axis
+
     def fit(self, X):
-        self.mean = X.mean(axis=0)
-        self.std = X.std(axis=0) + 1e-8  # sıfıra bölmeyi önle
+        self.mean = X.mean(axis=self.axis, keepdims=True)
+        self.std = X.std(axis=self.axis, keepdims=True) + 1e-8  # sıfıra bölmeyi önle
         return self
 
     def transform(self, X):
@@ -62,3 +70,28 @@ def make_loader(features, labels, batch_size=32, shuffle=False, seed=SEED):
     return DataLoader(
         FeatureDataset(features, labels), batch_size=batch_size, shuffle=shuffle, generator=generator
     )
+
+
+class MultiViewDataset(Dataset):
+    """Her kaydın birden fazla "görünümü" olan Dataset (gürültüyle veri artırma, Adım 6).
+
+    views: [V, N, ...] → aynı N kaydın V farklı hâli (ör. temiz + 2 gürültülü kopya).
+    Her çağrıda görünümlerden biri rastgele seçilir. Böylece model her epoch'ta bir kaydı
+    bazen temiz, bazen farklı gürültü türü ve seviyesiyle görür; epoch uzunluğu değişmez.
+    """
+
+    def __init__(self, views, labels):
+        self.views = torch.from_numpy(np.asarray(views, dtype=np.float32))
+        self.labels = torch.from_numpy(np.asarray(labels, dtype=np.int64))
+
+    def __len__(self):
+        return len(self.labels)
+
+    def __getitem__(self, i):
+        v = torch.randint(len(self.views), (1,)).item()
+        return self.views[v, i], self.labels[i]
+
+
+def make_multiview_loader(views, labels, batch_size=32, seed=SEED):
+    generator = torch.Generator().manual_seed(seed)
+    return DataLoader(MultiViewDataset(views, labels), batch_size=batch_size, shuffle=True, generator=generator)

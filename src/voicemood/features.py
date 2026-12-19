@@ -138,5 +138,10 @@ def bandpass(y, sr, low=PAPER_BAND_HZ[0], high=PAPER_BAND_HZ[1], order=4):
 def paper_mfcc_mean(path, sr=PAPER_SAMPLE_RATE, n_mfcc=N_MFCC):
     """Makaledeki öznitelik: bant geçiren filtre → 40 MFCC → zaman ortalaması → [40]."""
     y, _ = librosa.load(path, sr=sr, mono=True)
+    return paper_mfcc_mean_from_audio(y, sr, n_mfcc)
+
+
+def paper_mfcc_mean_from_audio(y, sr=PAPER_SAMPLE_RATE, n_mfcc=N_MFCC):
+    """paper_mfcc_mean'in dosya yerine ses dizisi alan hâli (gürültü eklenmiş sesler için)."""
     y = bandpass(y, sr)
     return librosa.feature.mfcc(y=y, sr=sr, n_mfcc=n_mfcc).mean(axis=1).astype(np.float32)

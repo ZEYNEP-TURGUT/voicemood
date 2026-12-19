@@ -61,7 +61,10 @@ def main():
         print(f"  test doğruluğu {metrics['accuracy']:.4f} | UAR {metrics['uar']:.4f} | {time.time() - start:.0f} sn\n")
 
         metric_rows.append({"model": "Co-LSTM", "seed": seed, **metrics})
-        history_rows += [{"seed": seed, **h} for h in history]
+        # select_best=False olduğu için eval_loss burada test kaybıdır
+        for h in history:
+            h["test_loss"] = h.pop("eval_loss")
+            history_rows.append({"seed": seed, **h})
         prediction_rows += [{"seed": seed, "index": i, "y_true": t, "y_pred": p}
                             for i, t, p in zip(test_idx, y_true, y_pred)]
         MODELS_DIR.mkdir(parents=True, exist_ok=True)

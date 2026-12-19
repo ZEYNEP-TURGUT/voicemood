@@ -26,12 +26,14 @@ def set_seed(seed=SEED):
     torch.manual_seed(seed)
 
 
-def train_one_epoch(model, loader, criterion, optimizer, device):
+def train_one_epoch(model, loader, criterion, optimizer, device, augment=None):
     """Eğitim verisinin tamamından bir kez geçer. Ortalama kaybı ve doğruluğu döndürür."""
     model.train()  # Dropout ve BatchNorm'u "eğitim" davranışına al
     total_loss, correct, count = 0.0, 0, 0
     for x, y in loader:
         x, y = x.to(device), y.to(device)
+        if augment is not None:
+            x = augment(x)  # her epoch'ta aynı kaydın biraz farklı bir hâlini gör
 
         outputs = model(x)                 # [batch, 8] → her sınıf için bir skor (logit)
         loss = criterion(outputs, y)
@@ -89,21 +91,44 @@ def compute_metrics(y_true, y_pred):
     }
 
 
-def fit(model, train_loader, test_loader, optimizer, epochs, device, log_every=5):
-    """Modeli `epochs` tur eğitir. Her turun kayıp/doğruluk değerlerini geçmiş olarak döndürür.
+def fit(model, train_loader, eval_loader, optimizer, epochs, device, log_every=5,
+        select_best=False, patience=None, augment=None, scheduler=None):
+    """Modeli eğitir ve her epoch'un kayıp/doğruluk değerlerini geçmiş olarak döndürür.
 
-    Not: Makale ayrı bir doğrulama (validation) kümesi kullanmıyor ve 50 epoch sonundaki
-    modeli test ediyor. Biz de öyle yapıyoruz. Test kaybını yalnızca grafik için kaydediyoruz;
-    en iyi epoch'u test sonucuna bakarak seçmek, testten bilgi sızdırmak olurdu.
+    eval_loader:
+        select_best=False (makale, Adım 3): Burada test kümesi verilir ve kaybı yalnızca
+            grafik için kaydedilir. Model 50. epoch'taki hâliyle kullanılır. En iyi
+            epoch'u test sonucuna bakarak seçmek, testten bilgi sızdırmak olurdu.
+        select_best=True (bizim modellerimiz, Adım 4+): Burada eğitimden ayrılmış bir
+            DOĞRULAMA kümesi verilir. Doğrulama kaybının en düşük olduğu epoch'taki
+            ağırlıklar saklanır ve eğitim sonunda modele geri yüklenir (erken durdurma).
+            Test kümesine eğitim boyunca hiç bakılmaz.
+    patience: Doğrulama kaybı bu kadar epoch boyunca iyileşmezse eğitim durur.
+    augment: Eğitim batch'lerine uygulanacak veri artırma fonksiyonu (ör. SpecAugment).
+    scheduler: Öğrenme oranını her epoch sonunda güncelleyen zamanlayıcı (ör. cosine).
     """
     criterion = nn.CrossEntropyLoss()  # = softmax + sparse categorical cross-entropy
     model.to(device)
     history = []
+    best_loss, best_state, best_epoch = float("inf"), None, 0
     for epoch in range(1, epochs + 1):
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
-        test_loss = evaluate_loss(model, test_loader, criterion, device)
-        history.append({"epoch": epoch, "train_loss": train_loss, "train_acc": train_acc, "test_loss": test_loss})
-        if epoch % log_every == 0 or epoch == 1:
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device, augment)
+        eval_loss = evaluate_loss(model, eval_loader, criterion, device)
+        if scheduler is not None:
+            scheduler.step()
+        history.append({"epoch": epoch, "train_loss": train_loss, "train_acc": train_acc, "eval_loss": eval_loss})
+        if log_every and (epoch % log_every == 0 or epoch == 1):
             print(f"  epoch {epoch:3d} | eğitim kaybı {train_loss:.4f} | eğitim doğruluğu {train_acc:.4f} "
-                  f"| test kaybı {test_loss:.4f}")
+                  f"| {'doğrulama' if select_best else 'test'} kaybı {eval_loss:.4f}")
+
+        if select_best and eval_loss < best_loss:
+            best_loss, best_epoch = eval_loss, epoch
+            best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+        if select_best and patience and epoch - best_epoch >= patience:
+            break
+
+    if select_best:
+        model.load_state_dict(best_state)
+        if log_every:
+            print(f"  en iyi epoch: {best_epoch} (doğrulama kaybı {best_loss:.4f})")
     return history

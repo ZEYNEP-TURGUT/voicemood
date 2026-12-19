@@ -58,3 +58,34 @@ def test_tess_eslemeleri(name, emotion, speaker):
     info = parse_tess_filename(name)
     assert info["emotion"] == emotion
     assert info["speaker"] == speaker
+
+
+def test_dogrulama_bolmesi_ortusmez():
+    import numpy as np
+    from voicemood.splits import random_split_with_val
+
+    labels = np.repeat(np.arange(8), 50)     # 8 sınıf × 50 örnek
+    train, val, test = random_split_with_val(labels)
+    assert len(train) + len(val) + len(test) == len(labels)
+    assert not (set(train) & set(val) or set(train) & set(test) or set(val) & set(test))
+    assert len(test) == 80 and len(val) == 40
+
+
+def test_konusmaci_bolmesi_sizinti_yok():
+    """Hiçbir oyuncu aynı turda hem eğitimde hem testte (veya doğrulamada) bulunmamalı."""
+    import numpy as np
+    from voicemood.splits import speaker_folds
+
+    actors = np.repeat(np.arange(1, 25), 60)   # RAVDESS: 24 oyuncu × 60 kayıt
+    folds = speaker_folds(actors)
+    assert len(folds) == 6
+
+    tested = []
+    for train, val, test in folds:
+        train_a, val_a, test_a = set(actors[train]), set(actors[val]), set(actors[test])
+        assert not (train_a & test_a or train_a & val_a or val_a & test_a)    # sızıntı yok
+        assert len(test_a) == 4 and len(val_a) == 2 and len(train_a) == 18
+        assert sum(a % 2 for a in test_a) == 2                                # 2 erkek + 2 kadın
+        assert len(train) + len(val) + len(test) == len(actors)
+        tested += list(test_a)
+    assert sorted(tested) == list(range(1, 25))    # her oyuncu tam bir kez testte

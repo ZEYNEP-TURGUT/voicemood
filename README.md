@@ -50,6 +50,14 @@ python scripts/extract_paper_features.py
 python scripts/run_paper_baselines.py     # DT, MLP, KNN, RF, SVM
 python scripts/train_co_lstm.py           # Co-LSTM (PyTorch)
 
+# Adım 4: CNN, BiLSTM, CNN-LSTM (log-mel) ve makalenin yöntemi, RAVDESS konuşma, rastgele bölme
+python scripts/run_experiment.py --protocol random
+
+# Adım 5–6: Görülmemiş konuşmacılar ve gürültü dayanıklılığı
+python scripts/extract_noisy_features.py
+python scripts/run_experiment.py --protocol speaker
+python scripts/run_noise_test.py
+
 # Testler
 pytest
 ```
@@ -60,7 +68,7 @@ pytest
 - [x] Veri setinin indirilmesi ve incelenmesi
 - [x] Öznitelik çıkarma (MFCC, log-mel spektrogram)
 - [x] Referans makalenin yeniden üretilmesi (Co-LSTM)
-- [ ] CNN, LSTM, CNN-LSTM karşılaştırması
+- [x] CNN, LSTM, CNN-LSTM karşılaştırması
 - [ ] Konuşmacıdan bağımsız test
 - [ ] Gürültü dayanıklılığı deneyleri
 - [ ] Hata analizi

@@ -1,7 +1,9 @@
 """features.py için testler. Çalıştırmak için: pytest tests/test_features.py -v"""
 
 import numpy as np
+import pytest
 
+from voicemood.noise import add_noise, pink_noise
 from voicemood.features import (
     DURATION, N_MELS, N_MFCC, SAMPLE_RATE,
     bandpass, fix_length, log_mel_spectrogram, mfcc, mfcc_mean,
@@ -41,3 +43,22 @@ def test_bandpass_bant_disini_zayiflatir():
     mid = slice(sr // 4, -sr // 4)            # filtrenin kenarlardaki geçiş etkisini ölçme
     assert np.std(bandpass(inside, sr)[mid]) > 0.9 * np.std(inside)
     assert np.std(bandpass(outside, sr)[mid]) < 0.01 * np.std(outside)
+
+
+@pytest.mark.parametrize("kind", ["white", "pink"])
+@pytest.mark.parametrize("snr", [20, 10, 0])
+def test_gurultu_istenen_snr(kind, snr):
+    """Eklenen gürültünün gücü, istenen SNR'ı tam olarak vermeli."""
+    rng = np.random.default_rng(0)
+    y = np.sin(2 * np.pi * 220 * np.arange(SAMPLE_RATE) / SAMPLE_RATE).astype(np.float32)
+    noisy = add_noise(y, snr, kind, rng)
+    noise = noisy - y
+    measured = 10 * np.log10(np.mean(y ** 2) / np.mean(noise ** 2))
+    assert abs(measured - snr) < 0.05      # dB
+
+
+def test_pembe_gurultu_dusuk_frekansta_guclu():
+    rng = np.random.default_rng(0)
+    spectrum = np.abs(np.fft.rfft(pink_noise(SAMPLE_RATE, rng))) ** 2
+    low, high = spectrum[20:200].mean(), spectrum[4000:6000].mean()   # ~20-200 Hz vs 4-6 kHz
+    assert low > 10 * high
