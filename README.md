@@ -55,7 +55,14 @@ python scripts/run_experiment.py --protocol random
 
 # Adım 5–6: Görülmemiş konuşmacılar ve gürültü dayanıklılığı
 python scripts/extract_noisy_features.py
-python scripts/run_experiment.py --protocol speaker
+python scripts/run_experiment.py --protocol speaker --models CNN BiLSTM CNN-LSTM Co-LSTM SVM
+
+# Adım 5d: Görülmemiş konuşmacıda iyileştirme (WavLM, konuşmacı normalizasyonu, topluluk)
+python scripts/extract_pretrained_features.py
+python scripts/run_experiment.py --protocol speaker --models WavLM WavLM+KN CNN-LSTM+KN
+python scripts/run_ensemble.py
+
+# Adım 6: Gürültü dayanıklılığı
 python scripts/run_noise_test.py
 
 # Testler

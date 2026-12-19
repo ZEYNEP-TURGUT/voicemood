@@ -61,6 +61,18 @@ def predict(model, loader, device):
 
 
 @torch.no_grad()
+def predict_proba(model, loader, device):
+    """Her örnek için 8 duygunun olasılıklarını döndürür: [N, 8], her satırın toplamı 1.
+
+    Model "skor" (logit) üretir; softmax bu skorları olasılığa çevirir. Arayüzde
+    "kızgın %62, korkmuş %20, ..." göstermek ve topluluk modelinde birden fazla modelin
+    olasılıklarının ortalamasını almak için kullanılır.
+    """
+    model.eval()
+    return torch.cat([torch.softmax(model(x.to(device)), dim=1).cpu() for x, _ in loader]).numpy()
+
+
+@torch.no_grad()
 def evaluate_loss(model, loader, criterion, device):
     model.eval()
     total_loss, count = 0.0, 0

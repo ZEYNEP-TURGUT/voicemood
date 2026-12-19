@@ -1,5 +1,6 @@
 # Derin öğrenme
 torch>=2.5
+transformers>=4.40   # WavLM: önceden eğitilmiş ses modeli (Adım 5d)
 
 # Ses işleme
 librosa>=0.10
