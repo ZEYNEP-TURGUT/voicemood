@@ -69,7 +69,7 @@ pytest
 - [x] Öznitelik çıkarma (MFCC, log-mel spektrogram)
 - [x] Referans makalenin yeniden üretilmesi (Co-LSTM)
 - [x] CNN, LSTM, CNN-LSTM karşılaştırması
-- [ ] Konuşmacıdan bağımsız test
+- [x] Konuşmacıdan bağımsız test
 - [ ] Gürültü dayanıklılığı deneyleri
 - [ ] Hata analizi
 - [ ] (Gelecek) Ses yükleme, konuşmacı ayrıştırma ve web arayüzü
