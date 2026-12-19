@@ -58,9 +58,14 @@ python scripts/extract_noisy_features.py
 python scripts/run_experiment.py --protocol speaker --models CNN BiLSTM CNN-LSTM Co-LSTM SVM
 
 # Adım 5d: Görülmemiş konuşmacıda iyileştirme (WavLM, konuşmacı normalizasyonu, topluluk)
-python scripts/extract_pretrained_features.py
-python scripts/run_experiment.py --protocol speaker --models WavLM WavLM+KN CNN-LSTM+KN
+python scripts/extract_pretrained_features.py                       # WavLM Base+
+python scripts/extract_pretrained_features.py --model wavlm_large   # WavLM Large
+python scripts/run_experiment.py --protocol speaker --models WavLM WavLM+KN CNN-LSTM+KN \
+    WavLM+NK WavLM-MS WavLM-MS+NK WavLM-MS+KN \
+    WavLM-L WavLM-L+NK WavLM-L+KN WavLM-L-MS WavLM-L-MS+NK WavLM-L-MS+KN
 python scripts/run_ensemble.py
+python scripts/tune_head.py                                         # ayar seçimi (doğrulama kümesinde)
+python scripts/run_experiment.py --protocol speaker --models WavLM+NK-A WavLM+NK-A5 WavLM+KN-A5
 
 # Adım 6: Gürültü dayanıklılığı
 python scripts/run_noise_test.py

@@ -48,3 +48,22 @@ def test_spec_augment_boyutu_korur_ve_maskeler():
     assert (out == 0).any()                  # bir kısmı maskelendi
     assert (out == 1).float().mean() > 0.5   # çoğu olduğu gibi kaldı
     assert (x == 1).all()                    # orijinal veri değişmedi
+
+
+def test_pretrained_head_cikti_boyutu():
+    from voicemood.models.pretrained_head import PretrainedHead
+    assert PretrainedHead()(torch.randn(4, 13, 768)).shape == (4, 8)
+    assert PretrainedHead(n_layers=25, dim=2048)(torch.randn(4, 25, 2048)).shape == (4, 8)
+
+
+def test_notr_kalibrasyon_kendini_haric_tutar():
+    import numpy as np
+    from voicemood.experiment import neutral_calibrate
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(10, 3, 4))
+    speakers = np.array([1] * 5 + [2] * 5)
+    neutral = np.array([1, 1, 1, 0, 0, 0, 1, 1, 0, 0], dtype=bool)
+    Y = neutral_calibrate(X, speakers, neutral)
+    assert np.allclose(Y[3], X[3] - X[:3].mean(axis=0))       # nötr olmayan: tüm nötr kayıtların ortalaması
+    assert np.allclose(Y[0], X[0] - X[1:3].mean(axis=0))      # nötr kayıt: kendisi hariç
+    assert np.allclose(Y[6], X[6] - X[7])                     # diğer konuşmacı ayrı işlenir

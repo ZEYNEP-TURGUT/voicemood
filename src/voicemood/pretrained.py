@@ -17,8 +17,16 @@ gerek kalmıyor; küçük sınıflandırıcı saniyeler içinde eğitiliyor.
     ses (16 kHz, sessizliği kırpılmış)
       → WavLM: 12 Transformer katmanı (+ giriş katmanı = 13 temsil)
           her katman: [zaman (~50 çerçeve/sn), 768]
-      → her katmanın zaman boyunca ortalaması
-      → [13 katman, 768]    kayıt başına
+      → her katmanın zaman boyunca ortalaması ve standart sapması
+      → mean [13 katman, 768], std [13 katman, 768]    kayıt başına
+
+İki model kullanıyoruz:
+    wavlm        microsoft/wavlm-base-plus   12 katman, 768 boyut,  ~95 M parametre
+    wavlm_large  microsoft/wavlm-large       24 katman, 1024 boyut, ~316 M parametre
+
+Neden standart sapma? Ortalama, kaydın "genel" sesini özetler; ama duygunun bir kısmı
+sesin zaman içinde ne kadar değiştiğindedir (öfkede ani vurgular, üzüntüde tekdüze ton).
+Standart sapma bu değişkenliği taşır.
 """
 
 import numpy as np
@@ -26,25 +34,30 @@ import torch
 
 from voicemood.features import load_audio, trim_silence
 
-WAVLM_NAME = "microsoft/wavlm-base-plus"
+PRETRAINED_MODELS = {
+    "wavlm": "microsoft/wavlm-base-plus",
+    "wavlm_large": "microsoft/wavlm-large",
+}
+WAVLM_NAME = PRETRAINED_MODELS["wavlm"]
 
 
-def load_wavlm(device):
-    """WavLM'i yükler (ilk çalıştırmada Hugging Face'ten ~380 MB indirilir ve önbelleğe alınır)."""
+def load_wavlm(device, name=WAVLM_NAME):
+    """WavLM'i yükler (ilk çalıştırmada Hugging Face'ten indirilir ve önbelleğe alınır:
+    base ~380 MB, large ~1.2 GB)."""
     from transformers import WavLMModel   # yalnızca gerektiğinde içe aktar (ağır kütüphane)
-    return WavLMModel.from_pretrained(WAVLM_NAME).eval().to(device)
+    return WavLMModel.from_pretrained(name).eval().to(device)
 
 
 @torch.no_grad()
 def wavlm_embedding(model, y, device):
-    """Bir ses dizisini [13, 768] boyutlu temsile çevirir (her katmanın zaman ortalaması).
+    """Bir ses dizisini (mean, std) temsillerine çevirir: her biri [katman, boyut].
 
     Sabit uzunluğa getirme (fix_length) burada yapılmaz: Transformer her uzunlukta sesi
     işleyebilir; ayrıca eklenen sessizlik ortalamayı sulandırırdı.
     """
     x = torch.from_numpy(np.asarray(y, dtype=np.float32)).unsqueeze(0).to(device)
-    hidden_states = model(x, output_hidden_states=True).hidden_states     # 13 × [1, T, 768]
-    return torch.stack([h.mean(dim=1)[0] for h in hidden_states]).cpu().numpy()
+    hidden_states = torch.cat(model(x, output_hidden_states=True).hidden_states)   # [katman, T, boyut]
+    return hidden_states.mean(dim=1).cpu().numpy(), hidden_states.std(dim=1).cpu().numpy()
 
 
 def wavlm_embedding_from_file(model, path, device):
