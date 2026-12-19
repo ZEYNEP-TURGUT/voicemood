@@ -17,6 +17,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import torch
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.model_selection import GridSearchCV
 from sklearn.svm import SVC
 
@@ -79,6 +80,16 @@ TUNED_HEAD = partial(PretrainedHead, hidden=512, dropout=0.2)
 for _name in ["WavLM+NK", "WavLM+KN"]:
     MODELS[f"{_name}-A"] = dict(MODELS[_name], build=TUNED_HEAD)
     MODELS[f"{_name}-A5"] = dict(MODELS[f"{_name}-A"], n_seeds=5)
+# Adım 6b: Arayüz için seçilen model ve en iyi spektrogram modeli, gürültüyle veri artırma ile.
+MODELS["WavLM+NK-A5+GA"] = dict(MODELS["WavLM+NK-A5"], noise_aug=True)
+# Klasik modeller aynı WavLM temsilleri üzerinde: Başarı temsillerden mi, sinir ağından mı geliyor?
+#   Girdi: nötr kalibrasyonlu WavLM temsillerinin 13 katman ortalaması (768 boyut)
+#   SVM  makalenin en iyi klasik modeli (Adım 3)
+#   GBM  gradyan artırmalı karar ağaçları (scikit-learn HistGradientBoosting; LightGBM ile aynı
+#        histogram tabanlı algoritma ailesi, ek kurulum gerektirmez)
+_CLASSICAL_WAVLM = dict(feature="wavlm", build=None, speaker_norm="neutral", pool_layers=True)
+MODELS["WavLM+NK-SVM"] = dict(_CLASSICAL_WAVLM, classical="svm")
+MODELS["WavLM+NK-GBM"] = dict(_CLASSICAL_WAVLM, classical="gbm")
 
 
 def load_ravdess_features():
@@ -105,6 +116,9 @@ def load_ravdess_features():
     augment_path = PROCESSED_DIR / "noisy" / "augment.npz"     # Adım 6 (scripts/extract_noisy_features.py)
     if augment_path.exists():
         features["log_mel_augment"] = np.load(augment_path)["log_mel"]      # [2, 1440, 64, 301] float16
+    augment_path = PROCESSED_DIR / "noisy" / "wavlm_augment.npz"   # Adım 6b (extract_noisy_pretrained.py)
+    if augment_path.exists():
+        features["wavlm_augment"] = np.load(augment_path)["X"]              # [2, 1440, 13, 768] float16
 
     paper_meta = pd.read_csv(PROCESSED_DIR / "paper_metadata.csv")
     paper_X = np.load(PROCESSED_DIR / "paper_features.npz")["X"]
@@ -204,6 +218,18 @@ def train_torch_model(spec, X, y, train_idx, val_idx, test_idx, seed, device, ba
     return model, scaler, history
 
 
+def run_gbm(X, y, train_idx, val_idx, test_idx, seed):
+    """Gradyan artırma: Ağaçlar sırayla eklenir; her yeni ağaç öncekilerin hatalarını düzeltir.
+    Erken durdurma için eğitim verisinin %10'u ayrılır; 20 tur iyileşme olmazsa durulur."""
+    scaler = Standardizer(axis=0).fit(X[train_idx])
+    model = HistGradientBoostingClassifier(learning_rate=0.05, max_iter=500, max_leaf_nodes=15,
+                                           l2_regularization=1.0, early_stopping=True, n_iter_no_change=20,
+                                           random_state=seed)
+    model.fit(scaler.transform(X[train_idx]), y[train_idx])
+    artifact = {"estimator": model, "scaler": scaler}
+    return model.predict(scaler.transform(X[test_idx])), [], artifact
+
+
 def run_torch(spec, X, y, train_idx, val_idx, test_idx, seed, device, batch_size=32, log_every=0, noise_copies=None):
     """n_seeds > 1 ise aynı model farklı rastgele başlangıçlarla birkaç kez eğitilir ve test
     tahmini, modellerin olasılıklarının ortalamasıyla yapılır (tohum topluluğu).
@@ -236,11 +262,18 @@ def run_fold(name, features, y, split, seed, device, log_every=0):
     train_idx, val_idx, test_idx = split
     start = time.time()
     if spec["build"] is None:
-        y_pred, history, artifact = run_svm(X, y, train_idx, val_idx, test_idx, seed)
+        run_classical = run_gbm if spec.get("classical") == "gbm" else run_svm
+        y_pred, history, artifact = run_classical(X, y, train_idx, val_idx, test_idx, seed)
     else:
-        noise_copies = features.get("log_mel_augment") if spec.get("noise_aug") else None
-        if spec.get("noise_aug") and noise_copies is None:
-            raise SystemExit("Gürültülü kopyalar yok. Önce: python scripts/extract_noisy_features.py")
+        noise_copies = None
+        if spec.get("noise_aug"):
+            copies = features.get(f"{spec['feature']}_augment")
+            if copies is None:
+                raise SystemExit("Gürültülü kopyalar yok. Önce: python scripts/extract_noisy_features.py "
+                                 "(WavLM için: python scripts/extract_noisy_pretrained.py)")
+            # Konuşmacı normalizasyonu / nötr kalibrasyon her gürültülü kopyaya ayrıca uygulanır:
+            # kişi kalibrasyon cümlesini de aynı gürültülü ortamda okumuş olur.
+            noise_copies = [normalize_speakers(spec, copy, features) for copy in copies]
         y_pred, history, artifact = run_torch(spec, X, y, train_idx, val_idx, test_idx, seed, device,
                                               log_every=log_every, noise_copies=noise_copies)
     metrics = compute_metrics(y[test_idx], y_pred)
@@ -288,7 +321,12 @@ def load_predictor(name, path, device, proba=False):
 def model_inputs(name, features):
     """Bir modelin beklediği öznitelikleri hazırlar (gerekiyorsa konuşmacı normalizasyonu dahil)."""
     spec = MODELS[name]
-    X = features[spec["feature"]]
+    X = normalize_speakers(spec, features[spec["feature"]], features)
+    return X.mean(axis=1) if spec.get("pool_layers") else X     # [N, katman, boyut] → [N, boyut]
+
+
+def normalize_speakers(spec, X, features):
+    """Modelin ayarına göre konuşmacı normalizasyonu (+KN) veya nötr kalibrasyon (+NK) uygular."""
     if spec.get("speaker_norm") == "all":
         return speaker_normalize(X, features["actor"], norm_axis(spec, X))
     if spec.get("speaker_norm") == "neutral":

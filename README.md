@@ -67,7 +67,12 @@ python scripts/run_ensemble.py
 python scripts/tune_head.py                                         # ayar seçimi (doğrulama kümesinde)
 python scripts/run_experiment.py --protocol speaker --models WavLM+NK-A WavLM+NK-A5 WavLM+KN-A5
 
+python scripts/run_experiment.py --protocol speaker --models WavLM+NK-SVM WavLM+NK-GBM   # klasik modeller
+
 # Adım 6: Gürültü dayanıklılığı
+python scripts/extract_noisy_features.py
+python scripts/extract_noisy_pretrained.py
+python scripts/run_experiment.py --protocol speaker --models CNN-LSTM+GA WavLM+NK-A5+GA
 python scripts/run_noise_test.py
 
 # Testler
@@ -82,6 +87,6 @@ pytest
 - [x] Referans makalenin yeniden üretilmesi (Co-LSTM)
 - [x] CNN, LSTM, CNN-LSTM karşılaştırması
 - [x] Konuşmacıdan bağımsız test
-- [ ] Gürültü dayanıklılığı deneyleri
-- [ ] Hata analizi
+- [x] Gürültü dayanıklılığı deneyleri
+- [x] Hata analizi
 - [ ] (Gelecek) Ses yükleme, konuşmacı ayrıştırma ve web arayüzü
