@@ -11,7 +11,7 @@ Sorular:
 
 Tüm olasılıklar arayüzdeki gibidir: son modelin sıcaklığı (Adım 10) uygulanmış, RAVDESS'te nötr +
 sakin birleşik, TESS'te sakin maskeli (7 duygu). Kalibrasyonlu TESS: konuşmacı başına 3 rastgele
-nötr kayıt referans (scripts/fit_temperature.py ile aynı seçim).
+nötr kayıt referans; Adım 9'daki 10 tekrarın (10 farklı seçim) bütün tahminleri birlikte.
 
 Kullanım (önce: scripts/run_multicorpus.py, scripts/fit_temperature.py):
     python scripts/analyze_confidence.py
@@ -27,15 +27,15 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from fit_temperature import CV_NAME, oof_probs, ravdess_display, tess_probs
-from voicemood.config import EMOTION_NAMES, METRICS_DIR, MODELS_DIR, get_device
-from voicemood.crosscorpus import mask_calm, tess_features, tess_metadata
+from voicemood.calibration import (DISPLAY_EMOTIONS, distance_to_training, oof_probs, ravdess_display,
+                                   subtract_speaker_neutral, tess_display, tess_eval_probs)
+from voicemood.config import METRICS_DIR, MODELS_DIR, get_device
+from voicemood.crosscorpus import tess_features, tess_metadata
 from voicemood.experiment import load_predictor
 from voicemood.inference import EmotionRecognizer
-from voicemood.multicorpus import prepare, splits
+from voicemood.multicorpus import CV_NAME, prepare, splits
 
 MODEL_DIR = MODELS_DIR / "final_v2_RC"          # arayüzdeki model
-DISPLAY_EMOTIONS = [e for e in EMOTION_NAMES if e != "calm"]
 COVERAGE = 0.95                                  # uzaklık sınırı: görülmemiş RAVDESS kayıtlarının %95'i içeride
 
 
@@ -92,12 +92,6 @@ def by_predicted_class(probs, truth, data, setting, model):
     return rows
 
 
-def tess_display(probs, emotions):
-    """TESS: sakin maskeli 7 duygu ve gerçek etiketlerin bu listedeki sırası."""
-    probs = np.delete(mask_calm(probs, EMOTION_NAMES), EMOTION_NAMES.index("calm"), axis=1)
-    return probs, np.array([DISPLAY_EMOTIONS.index(e) for e in emotions])
-
-
 def confidence_by_class(recognizer, device, tess, X_tess):
     rows = []
     for name in recognizer.predictors:
@@ -105,19 +99,10 @@ def confidence_by_class(recognizer, device, tess, X_tess):
         p, truth = ravdess_display(recognizer.calibrate_confidence(probs, name), y)
         setting = "kalibrasyonlu" if name == recognizer.calibrated_name else "kalibrasyonsuz"
         rows += by_predicted_class(p, truth, "RAVDESS (görülmemiş oyuncu)", setting, name)
-        probs, keep = tess_probs(recognizer, name, X_tess, tess)
-        p, truth = tess_display(recognizer.calibrate_confidence(probs[keep], name), tess["emotion"].to_numpy()[keep])
+        probs, y_tess = tess_eval_probs(recognizer, name, X_tess, tess)
+        p, truth = tess_display(recognizer.calibrate_confidence(probs, name), y_tess)
         rows += by_predicted_class(p, truth, "TESS", setting, name)
     return pd.DataFrame(rows)
-
-
-def neutral_reference(X, speakers, neutral):
-    """Kalibrasyonlu uzaklık için: her konuşmacının tüm nötr kayıtlarının ortalaması çıkarılır."""
-    X = X.copy()
-    for s in np.unique(speakers):
-        m = speakers == s
-        X[m] -= X[m & neutral].mean(axis=0)
-    return X
 
 
 def ood_distance(recognizer, tess, X_tess):
@@ -128,16 +113,9 @@ def ood_distance(recognizer, tess, X_tess):
     for name in recognizer.predictors:
         calibrated = name == recognizer.calibrated_name
         meta, (X, _), _, _ = prepare(name)
-        T = neutral_reference(X_tess, tess_speakers, tess_neutral) if calibrated else X_tess
+        T = subtract_speaker_neutral(X_tess, tess_speakers, tess_neutral) if calibrated else X_tess
         for run, (train_idx, _, test_idx) in enumerate(splits(meta)):
-            F = X[train_idx].mean(axis=1).astype(np.float64)
-            mu = F.mean(axis=0)
-            precision = np.linalg.inv(np.cov(F - mu, rowvar=False) + 1e-3 * np.eye(F.shape[1]))
-
-            def distance(Z):
-                D = Z.mean(axis=1).astype(np.float64) - mu
-                return np.einsum("ij,jk,ik->i", D, precision, D)
-
+            distance = distance_to_training(X[train_idx])
             d_in, d_tess = distance(X[test_idx]), distance(T)
             limit = np.quantile(d_in, COVERAGE)
             rows.append({"model": name, "setting": "kalibrasyonlu" if calibrated else "kalibrasyonsuz", "run": run,

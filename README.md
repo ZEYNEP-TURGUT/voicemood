@@ -18,12 +18,15 @@ Referans makale: Öztürk, Ö. F., & Pashaei, E. (2021). *Convolutional LSTM Mod
 
 ```
 voicemood/
-├── src/voicemood/   # Paket kodu (veri, öznitelik, modeller, eğitim)
-├── scripts/         # Çalıştırılabilir komutlar (veri indirme, eğitim, değerlendirme)
-├── notebooks/       # Keşif ve görselleştirme defterleri
-├── data/            # Veri seti (GitHub'a yüklenmez)
-├── models/          # Eğitilmiş ağırlıklar (GitHub'a yüklenmez)
-└── results/         # Grafikler ve metrikler
+├── src/voicemood/   # Paket: veri, öznitelik, modeller (models/), eğitim, deney, çıkarım, kalibrasyon
+├── scripts/         # Çalıştırılabilir adımlar (veri indirme, öznitelik, eğitim, değerlendirme)
+├── app/             # Streamlit arayüzü
+├── notebooks/       # Sonuçların incelenmesi ve rapor grafikleri (01–08)
+├── tests/           # Birim testleri (pytest)
+├── docs/            # Yol haritası
+├── data/            # Veri setleri (GitHub'a yüklenmez, scripts/download_data.py ile indirilir)
+├── models/          # Eğitilmiş ağırlıklar (GitHub'a yüklenmez, scripts/ ile yeniden üretilir)
+└── results/         # Metrikler (metrics/*.csv) ve grafikler (figures/*.png)
 ```
 
 ## Kurulum
@@ -31,7 +34,7 @@ voicemood/
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt       # veya birebir aynı sürümler: requirements-lock.txt
 pip install -e .
 ```
 
@@ -53,8 +56,7 @@ python scripts/train_co_lstm.py           # Co-LSTM (PyTorch)
 # Adım 4: CNN, BiLSTM, CNN-LSTM (log-mel) ve makalenin yöntemi, RAVDESS konuşma, rastgele bölme
 python scripts/run_experiment.py --protocol random
 
-# Adım 5–6: Görülmemiş konuşmacılar ve gürültü dayanıklılığı
-python scripts/extract_noisy_features.py
+# Adım 5: Görülmemiş konuşmacılar (6 tur, test oyuncuları eğitimde hiç görülmez)
 python scripts/run_experiment.py --protocol speaker --models CNN BiLSTM CNN-LSTM Co-LSTM SVM
 
 # Adım 5d: Görülmemiş konuşmacıda iyileştirme (WavLM, konuşmacı normalizasyonu, topluluk)
@@ -88,6 +90,7 @@ python scripts/eval_tess.py --diagnose                                     # "sa
 python scripts/download_data.py cremad                                     # CREMA-D (~600 MB, ek eğitim verisi)
 python scripts/extract_multicorpus_features.py                             # normalizasyon + yankı/EQ/gürültü/MP3 artırması
 python scripts/run_multicorpus.py                                          # 6 tur + son modeller + TESS karşılaştırması
+python scripts/run_noise_test_v2.py                                        # son modellerin gürültü testi (Adım 6 ile aynı)
 python scripts/fit_temperature.py                                          # Adım 10: güven kalibrasyonu (sıcaklık T)
 python scripts/analyze_confidence.py                                       # Adım 10b: aşırı öğrenme ve aşırı güven analizi
 
@@ -109,3 +112,5 @@ pytest
 - [x] Gürültü dayanıklılığı deneyleri
 - [x] Hata analizi
 - [x] Streamlit arayüzü (mikrofon, dosya yükleme, örnek sesler, kalibrasyon, gürültü denemesi)
+- [x] Farklı veri setinde test (TESS) ve ek eğitim verisi (CREMA-D)
+- [x] Güven kalibrasyonu, aşırı öğrenme ve aşırı güven analizi

@@ -379,7 +379,10 @@ with tab_results:
     for name, caption in [("05_iyilestirme.png", "Görülmemiş konuşmacıda iyileştirme adımları"),
                           ("06_gurultu_artirma.png", "Gürültüyle eğitimin etkisi"),
                           ("07_karisiklik_matrisi.png", "Karışıklık matrisleri"),
-                          ("07_guven_esigi.png", "Belirsizlik eşiği: kapsam ve doğruluk")]:
+                          ("07_guven_esigi.png", "Belirsizlik eşiği: kapsam ve doğruluk (Adım 7 modelleri)"),
+                          ("08_gurultu_son_model.png", "Son modelin gürültü dayanıklılığı (Adım 6 ile aynı test)"),
+                          ("08_guven_kalibrasyonu.png", "Güven kalibrasyonu: güvenilirlik diyagramı"),
+                          ("08_asiri_ogrenme.png", "Aşırı öğrenme: eğitimde görülen / görülmeyen konuşmacılar")]:
         if (FIGURES_DIR / name).exists():
             st.image(str(FIGURES_DIR / name), caption=caption)
 
@@ -394,8 +397,8 @@ with tab_about:
 3. **Sınıflandırıcı:** Bu projede eğitilen küçük bir sinir ağı, katmanların ağırlıklı toplamından 8 duygunun
    olasılığını hesaplar. 5 ayrı sınıflandırıcının ortalaması alınır. Eğitimde seslere farklı ortamları taklit
    eden değişiklikler eklendi: oda yankısı, mikrofon (EQ), gürültü, MP3 sıkıştırması ve ses seviyesi.
-4. **Güven kalibrasyonu:** Olasılıklar bir sıcaklık değeriyle yumuşatılır; böylece "%80 eminim" dediği
-   tahminlerin yaklaşık %80'i doğru çıkar. Tahmin edilen duygu değişmez.
+4. **Güven kalibrasyonu:** Olasılıklar bir sıcaklık değeriyle yumuşatılır; görülmemiş RAVDESS oyuncularında
+   "%80 eminim" dediği tahminlerin yaklaşık %80'i doğru çıkar. Tahmin edilen duygu değişmez.
 5. **Uzun kayıtlar:** 6 saniyeden uzun kayıtlar 3 saniyelik pencerelere bölünür.
 
 ### Kısıtlar
@@ -403,6 +406,9 @@ with tab_about:
   **oyunculu (abartılı)** duygular. Türkçe ve günlük, doğal konuşmada başarı daha düşük olabilir.
 - Görülmemiş bir RAVDESS oyuncusunda beklenen doğruluk yaklaşık **%79**'dur. Eğitimde hiç kullanılmayan
   farklı bir veri setinde (TESS) kalibrasyonsuz %50, kalibrasyonla %74 ölçüldü. Kalibrasyon bu yüzden önerilir.
+- Farklı kayıt koşullarında (başka stüdyo, mikrofon, dil) model sistematik olarak tek bir duyguya kayabilir
+  ve bunu yüksek güvenle yapabilir (TESS'te kalibrasyonsuz 'iğrenmiş', kalibrasyonlu 'şaşkın'). Gösterilen
+  yüzdeler bu durumda gerçek doğruluktan yüksektir; en olası 3 duyguya birlikte bakmak daha güvenlidir.
 - En sık karışan duygular benzer enerjili olanlardır: üzgün ↔ sakin, mutlu ↔ şaşkın.
 - Model sesin **tonuna** bakar, söylenen kelimelerin anlamına bakmaz. Her kayda 8 duygudan tek birini atar;
   karışık duyguları ifade edemez.

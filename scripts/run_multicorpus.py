@@ -29,12 +29,11 @@ from voicemood.crosscorpus import evaluate_tess, tess_features, tess_metadata
 from voicemood.experiment import MODELS, save_artifact
 from voicemood.features import TARGET_DBFS
 from voicemood.inference import EmotionRecognizer
-from voicemood.multicorpus import predict_proba_heads, prepare, sample_weights, splits, train_head
+from voicemood.multicorpus import CV_NAME, predict_proba_heads, prepare, sample_weights, splits, train_head
 from voicemood.pretrained import WAVLM_NAME
 from voicemood.train import compute_metrics
 
 V2_MODELS = ["WavLM2-R+NK", "WavLM2-R", "WavLM2-RC+NK", "WavLM2-RC"]
-CV_NAME = "step9_multicorpus"
 PATHS = {kind: METRICS_DIR / f"{CV_NAME}_{kind}.csv" for kind in ("metrics", "predictions", "history")}
 CONFIDENCE_THRESHOLD = 0.5
 

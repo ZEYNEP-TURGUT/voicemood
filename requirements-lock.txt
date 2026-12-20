@@ -1,0 +1,16 @@
+# Sonuçların üretildiği ortam: Python 3.12, macOS (Apple M5, MPS). Kurulum: pip install -r requirements-lock.txt
+ipykernel==7.4.0
+joblib==1.6.0
+librosa==1.0.1
+matplotlib==3.11.2
+numpy==2.5.5
+pandas==3.1.2
+pytest==9.2.0
+scikit-learn==1.10.0
+scipy==1.18.1
+seaborn==0.13.2
+soundfile==0.14.0
+streamlit==1.68.0
+torch==2.15.0
+tqdm==4.70.2
+transformers==5.27.1

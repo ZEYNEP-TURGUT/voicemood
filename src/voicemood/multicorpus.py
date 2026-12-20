@@ -33,6 +33,7 @@ from voicemood.torch_data import Standardizer, encode_labels
 from voicemood.train import set_seed
 
 V2_DIR = PROCESSED_DIR / "v2"
+CV_NAME = "step9_multicorpus"      # 6 turun modelleri (models/) ve sonuç dosyalarının (results/metrics/) adı
 TRAINING = dict(lr=1e-3, weight_decay=1e-4, epochs=60, patience=15, batch_size=64)
 N_CREMAD_VAL = 9
 MISSING = {"ravdess": [], "cremad": ["calm", "surprised"]}   # veri setinde olmayan duygular

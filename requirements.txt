@@ -9,6 +9,7 @@ soundfile>=0.12
 # Veri ve klasik makine öğrenmesi
 numpy
 pandas
+scipy                # filtreler, yankı (Adım 9), sıcaklık araması (Adım 10)
 scikit-learn
 
 # Görselleştirme
@@ -22,3 +23,5 @@ streamlit>=1.40      # st.audio_input (mikrofon kaydı) için 1.40+
 tqdm
 ipykernel
 pytest
+
+# Sonuçların üretildiği tam sürümler: requirements-lock.txt (Python 3.12, macOS / Apple Silicon)
