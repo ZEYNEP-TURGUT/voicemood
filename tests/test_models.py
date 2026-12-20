@@ -67,3 +67,25 @@ def test_notr_kalibrasyon_kendini_haric_tutar():
     assert np.allclose(Y[3], X[3] - X[:3].mean(axis=0))       # nötr olmayan: tüm nötr kayıtların ortalaması
     assert np.allclose(Y[0], X[0] - X[1:3].mean(axis=0))      # nötr kayıt: kendisi hariç
     assert np.allclose(Y[6], X[6] - X[7])                     # diğer konuşmacı ayrı işlenir
+
+
+def test_model_dosyasi_kontrolu(tmp_path):
+    """CSV'de olup diskte modeli olmayan eğitim 'eksik' sayılmalı (GitHub'dan yeni indirilen repo)."""
+    from voicemood.experiment import artifact_exists
+    path = tmp_path / "step5_speaker" / "CNN_run0"
+    assert not artifact_exists(path)
+    path.parent.mkdir(parents=True)
+    path.with_suffix(".pt").touch()
+    assert artifact_exists(path)
+    svm = tmp_path / "step5_speaker" / "SVM_run0"
+    svm.with_suffix(".joblib").touch()
+    assert artifact_exists(svm)
+
+
+def test_yeniden_egitimde_eski_satirlar_silinir():
+    from voicemood.experiment import drop_run
+    rows = {"metrics": [{"model": "CNN", "run": 0}, {"model": "CNN", "run": 1}, {"model": "SVM", "run": 0}],
+            "history": [{"model": "CNN", "run": 0, "epoch": 1}, {"model": "SVM", "run": 0, "epoch": 1}]}
+    kalan = drop_run(rows, "CNN", 0)
+    assert kalan["metrics"] == [{"model": "CNN", "run": 1}, {"model": "SVM", "run": 0}]
+    assert kalan["history"] == [{"model": "SVM", "run": 0, "epoch": 1}]

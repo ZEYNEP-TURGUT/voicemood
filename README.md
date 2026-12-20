@@ -12,7 +12,7 @@ RAVDESS veri setindeki konuşma kayıtlarından 8 duyguyu (nötr, sakin, mutlu, 
 - **Gürültü dayanıklılığı:** Farklı SNR seviyelerinde performans
 - **Hata analizi:** Hangi duyguların birbiriyle karıştırıldığı
 
-Referans makale: Öztürk, Ö. F., & Pashaei, E. (2021). *Convolutional LSTM Model for Speech Emotion Recognition.* [doi:10.24012/dumf.1001914](https://doi.org/10.24012/dumf.1001914)
+Referans makale: Öztürk, Ö. F., & Pashaei, E. (2021). *Konuşmalardaki duygunun evrişimsel LSTM modeli ile tespiti.* DÜMF Mühendislik Dergisi, 12(4), 581–589. [doi:10.24012/dumf.1001914](https://doi.org/10.24012/dumf.1001914)
 
 ## Proje yapısı
 
@@ -40,6 +40,21 @@ pip install -e .
 
 ## Kullanım
 
+**Sonuçları incelemek için eğitim gerekmez.** Bütün deney sonuçları `results/metrics/*.csv`, grafikler
+`results/figures/*.png` içindedir; `notebooks/` bunları okur ve rapordaki tablo ve grafikleri üretir.
+
+**Sıfırdan yeniden üretmek için** aşağıdaki komutlar yazıldıkları sırayla çalıştırılmalıdır (her adım bir
+öncekinin ürettiği öznitelik veya model dosyalarını kullanır). Dikkat edilecek noktalar:
+
+- `run_experiment.py` her zaman `--models` ile, aşağıda yazılan model listesiyle çalıştırılmalıdır. Liste
+  verilmezse betik tanımlı bütün modelleri (çalışmada kullanılmayanlar dahil) eğitmeye çalışır.
+- Betikler kaldığı yerden devam eder: CSV'de sonucu olan eğitimler atlanır. Repodan yeni indirildiğinde
+  CSV'ler vardır ama model ağırlıkları yoktur; bu durumda modeli sonraki adımlarda kullanılan
+  eğitimler (konuşmacıdan bağımsız protokol ve Adım 9) otomatik olarak yeniden yapılır.
+- Yeniden eğitim CSV'lerdeki sonuçların üzerine yazar. Repodaki orijinal sonuçlara `git checkout -- results/`
+  ile dönülebilir. Tamamen baştan başlamak için `--fresh` kullanılabilir.
+- WavLM modelleri (Adım 5d ve sonrası) `extract_pretrained_features.py` çalıştırılmadan eğitilemez.
+
 ```bash
 # Veri setleri (RAVDESS konuşma, RAVDESS şarkı, TESS) — lisans gereği repoda yok, indirilir
 python scripts/download_data.py
@@ -54,7 +69,7 @@ python scripts/run_paper_baselines.py     # DT, MLP, KNN, RF, SVM
 python scripts/train_co_lstm.py           # Co-LSTM (PyTorch)
 
 # Adım 4: CNN, BiLSTM, CNN-LSTM (log-mel) ve makalenin yöntemi, RAVDESS konuşma, rastgele bölme
-python scripts/run_experiment.py --protocol random
+python scripts/run_experiment.py --protocol random --models CNN BiLSTM CNN-LSTM Co-LSTM SVM
 
 # Adım 5: Görülmemiş konuşmacılar (6 tur, test oyuncuları eğitimde hiç görülmez)
 python scripts/run_experiment.py --protocol speaker --models CNN BiLSTM CNN-LSTM Co-LSTM SVM

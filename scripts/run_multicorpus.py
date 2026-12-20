@@ -26,7 +26,7 @@ import pandas as pd
 
 from voicemood.config import EMOTION_NAMES, METRICS_DIR, MODELS_DIR, SEED, get_device
 from voicemood.crosscorpus import evaluate_tess, tess_features, tess_metadata
-from voicemood.experiment import MODELS, save_artifact
+from voicemood.experiment import MODELS, artifact_exists, drop_run, save_artifact
 from voicemood.features import TARGET_DBFS
 from voicemood.inference import EmotionRecognizer
 from voicemood.multicorpus import CV_NAME, predict_proba_heads, prepare, sample_weights, splits, train_head
@@ -42,13 +42,18 @@ def run_cv(names, device):
     rows = {k: pd.read_csv(p).to_dict("records") if p.exists() else [] for k, p in PATHS.items()}
     done = {(r["model"], r["run"]) for r in rows["metrics"]}
     for name in names:
-        if all((name, k) in done for k in range(6)):
+        def complete(run):   # sonuç CSV'de var ve model dosyası diskte (GitHub'dan yeni indirilen repoda yok)
+            return (name, run) in done and artifact_exists(MODELS_DIR / CV_NAME / f"{name}_run{run}")
+        if all(complete(k) for k in range(6)):
             continue
         meta, views, y, allowed = prepare(name)
         groups = meta["corpus"].to_numpy()
         for run, (train_idx, val_idx, test_idx) in enumerate(splits(meta)):
-            if (name, run) in done:
+            if complete(run):
                 continue
+            if (name, run) in done:
+                print(f"{name} | tur {run}: sonuç CSV'de var ama model dosyası yok, yeniden eğitiliyor", flush=True)
+                rows = drop_run(rows, name, run)
             start = time.time()
             weights = sample_weights(meta, train_idx)
             models, history = [], []

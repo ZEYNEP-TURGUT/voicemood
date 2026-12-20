@@ -22,6 +22,11 @@ Eğitilmiş modeller: models/{name}/{model}_run{koşu}.pt (GitHub'a yüklenmez)
 Kaldığı yerden devam: Sonuçlar her eğitimden sonra diske yazılır. Betik yarıda kesilirse
 (ör. bilgisayar kapanırsa) aynı komut tekrar çalıştırıldığında tamamlanmış eğitimler atlanır.
 Baştan başlamak için: --fresh
+
+Model dosyası kontrolü (speaker protokolü): results/metrics'teki CSV'ler GitHub'da bulunur, eğitilmiş
+modeller bulunmaz. Gürültü testi (Adım 6) bu modelleri kullandığı için, CSV'de tamamlanmış görünen bir
+eğitimin model dosyası yoksa o eğitim atlanmaz, yeniden yapılır ve eski satırları yenileriyle değiştirilir.
+Rastgele bölmenin (Adım 4) modelleri sonraki adımlarda kullanılmadığı için bu kontrol orada yapılmaz.
 """
 
 import argparse
@@ -29,7 +34,7 @@ import argparse
 import pandas as pd
 
 from voicemood.config import METRICS_DIR, MODELS_DIR, SEED, get_device
-from voicemood.experiment import MODELS, load_ravdess_features, run_fold, save_artifact
+from voicemood.experiment import MODELS, artifact_exists, drop_run, load_ravdess_features, run_fold, save_artifact
 from voicemood.splits import random_split_with_val, speaker_folds
 from voicemood.torch_data import encode_labels
 
@@ -71,16 +76,21 @@ def main():
         rows = {kind: pd.read_csv(path).to_dict("records") for kind, path in paths.items()}
         print(f"Önceki sonuçlar bulundu: {len(rows['metrics'])} eğitim tamamlanmış, bunlar atlanacak.\n")
     done = {(r["model"], r["run"]) for r in rows["metrics"]}
+    need_models = args.protocol == "speaker" and not args.no_save   # Adım 6 bu modelleri yükler
 
     for run, seed, split in runs:
         test_idx = split[2]
         for model_name in args.models:
+            artifact_path = MODELS_DIR / name / f"{model_name}_run{run}"
             if (model_name, run) in done:
-                continue
+                if not need_models or artifact_exists(artifact_path):
+                    continue
+                print(f"koşu {run} | {model_name}: sonuç CSV'de var ama model dosyası yok, yeniden eğitiliyor")
+                rows = drop_run(rows, model_name, run)
             metrics, y_pred, history, artifact = run_fold(model_name, features, y, split, seed, device,
                                                           log_every=5 if args.verbose else 0)
             if not args.no_save:   # models/{ad}/{model}_run{koşu}.pt — Adım 6'da gürültü testinde kullanılır
-                save_artifact(artifact, MODELS_DIR / name / f"{model_name}_run{run}")
+                save_artifact(artifact, artifact_path)
             print(f"koşu {run} | {model_name:8s} | doğruluk {metrics['accuracy']:.4f} | UAR {metrics['uar']:.4f} "
                   f"| {metrics['epochs_run']:3d} epoch | {metrics['seconds']:.0f} sn")
             rows["metrics"].append({"model": model_name, "run": run, "seed": seed, **metrics})

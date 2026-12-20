@@ -294,6 +294,17 @@ def run_fold(name, features, y, split, seed, device, log_every=0):
     return metrics, y_pred, history, artifact
 
 
+def artifact_exists(path):
+    """save_artifact ile kaydedilmiş model diskte var mı (.pt veya .joblib)?"""
+    return any(path.with_suffix(suffix).exists() for suffix in (".pt", ".joblib"))
+
+
+def drop_run(rows, model_name, run):
+    """Sonuç tablolarından bir model × koşunun satırlarını çıkarır (yeniden eğitilmeden önce)."""
+    return {kind: [r for r in records if not (r["model"] == model_name and r["run"] == run)]
+            for kind, records in rows.items()}
+
+
 def save_artifact(artifact, path):
     """Eğitilmiş modeli diske kaydeder (PyTorch modelleri .pt, SVM .joblib)."""
     path.parent.mkdir(parents=True, exist_ok=True)
