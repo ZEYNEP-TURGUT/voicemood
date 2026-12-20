@@ -75,6 +75,25 @@ python scripts/extract_noisy_pretrained.py
 python scripts/run_experiment.py --protocol speaker --models CNN-LSTM+GA WavLM+NK-A5+GA
 python scripts/run_noise_test.py
 
+# Adım 8a: Arayüz için son modeller (24 oyuncunun hepsiyle)
+python scripts/run_experiment.py --protocol speaker --models WavLM-A5+GA    # kalibrasyonsuz yedek model
+python scripts/eval_calibration_size.py                                    # kaç kalibrasyon kaydı gerekir?
+python scripts/train_final.py                                              # → models/final/
+
+# Adım 8b: Farklı veri setinde test ve arayüz
+python scripts/eval_tess.py                                                # TESS (modelin hiç duymadığı veri seti)
+
+# Adım 9 (ek deney): Farklı ortamlara genelleme
+python scripts/eval_tess.py --diagnose                                     # "sakin" maskesi × ses seviyesi normalizasyonu
+python scripts/download_data.py cremad                                     # CREMA-D (~600 MB, ek eğitim verisi)
+python scripts/extract_multicorpus_features.py                             # normalizasyon + yankı/EQ/gürültü/MP3 artırması
+python scripts/run_multicorpus.py                                          # 6 tur + son modeller + TESS karşılaştırması
+python scripts/fit_temperature.py                                          # Adım 10: güven kalibrasyonu (sıcaklık T)
+python scripts/analyze_confidence.py                                       # Adım 10b: aşırı öğrenme ve aşırı güven analizi
+
+# Arayüz
+streamlit run app/streamlit_app.py                                         # tarayıcıda http://localhost:8501
+
 # Testler
 pytest
 ```
@@ -89,4 +108,4 @@ pytest
 - [x] Konuşmacıdan bağımsız test
 - [x] Gürültü dayanıklılığı deneyleri
 - [x] Hata analizi
-- [ ] (Gelecek) Ses yükleme, konuşmacı ayrıştırma ve web arayüzü
+- [x] Streamlit arayüzü (mikrofon, dosya yükleme, örnek sesler, kalibrasyon, gürültü denemesi)

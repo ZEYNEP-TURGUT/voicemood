@@ -45,7 +45,11 @@ def load_wavlm(device, name=WAVLM_NAME):
     """WavLM'i yükler (ilk çalıştırmada Hugging Face'ten indirilir ve önbelleğe alınır:
     base ~380 MB, large ~1.2 GB)."""
     from transformers import WavLMModel   # yalnızca gerektiğinde içe aktar (ağır kütüphane)
-    return WavLMModel.from_pretrained(name).eval().to(device)
+    try:                                   # önce önbellekten: internet olmadan da çalışsın (ör. sunumda)
+        model = WavLMModel.from_pretrained(name, local_files_only=True)
+    except OSError:                        # önbellekte yoksa indir
+        model = WavLMModel.from_pretrained(name)
+    return model.eval().to(device)
 
 
 @torch.no_grad()

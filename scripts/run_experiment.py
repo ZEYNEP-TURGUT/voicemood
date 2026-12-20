@@ -36,7 +36,8 @@ from voicemood.torch_data import encode_labels
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
+    standard = [m for m in MODELS if "corpora" not in MODELS[m]]   # Adım 9 modelleri: scripts/run_multicorpus.py
+    parser.add_argument("--models", nargs="+", default=standard, choices=standard)
     parser.add_argument("--protocol", choices=["random", "speaker"], default="random")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44, 45, 46],
                         help="random protokolünde tekrar tohumları")
@@ -56,8 +57,8 @@ def main():
     # Her "koşu" (run) bir bölme ve bir tohum: random'da 5 tohum, speaker'da 6 tur
     if args.protocol == "random":
         runs = [(seed, seed, random_split_with_val(y, seed=seed)) for seed in args.seeds]
-        if args.models == list(MODELS):   # Adım 4 yalnızca temiz eğitimle karşılaştırır
-            args.models = [m for m in MODELS if not m.endswith("+GA")]
+        if args.models == standard:   # Adım 4 yalnızca temiz eğitimle karşılaştırır
+            args.models = [m for m in standard if not m.endswith("+GA")]
     else:
         folds = speaker_folds(meta["actor"])
         runs = [(k, SEED + k, folds[k]) for k in (args.folds if args.folds is not None else range(len(folds)))]

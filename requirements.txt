@@ -15,6 +15,9 @@ scikit-learn
 matplotlib
 seaborn
 
+# Arayüz (Adım 8b)
+streamlit>=1.40      # st.audio_input (mikrofon kaydı) için 1.40+
+
 # Yardımcılar
 tqdm
 ipykernel

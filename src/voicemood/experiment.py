@@ -82,6 +82,8 @@ for _name in ["WavLM+NK", "WavLM+KN"]:
     MODELS[f"{_name}-A5"] = dict(MODELS[f"{_name}-A"], n_seeds=5)
 # Adım 6b: Arayüz için seçilen model ve en iyi spektrogram modeli, gürültüyle veri artırma ile.
 MODELS["WavLM+NK-A5+GA"] = dict(MODELS["WavLM+NK-A5"], noise_aug=True)
+# Arayüzde kullanıcı kalibrasyonu atlarsa kullanılacak yedek model (nötr kalibrasyon yok).
+MODELS["WavLM-A5+GA"] = dict(MODELS["WavLM+NK-A5+GA"], speaker_norm=None)
 # Klasik modeller aynı WavLM temsilleri üzerinde: Başarı temsillerden mi, sinir ağından mı geliyor?
 #   Girdi: nötr kalibrasyonlu WavLM temsillerinin 13 katman ortalaması (768 boyut)
 #   SVM  makalenin en iyi klasik modeli (Adım 3)
@@ -90,6 +92,14 @@ MODELS["WavLM+NK-A5+GA"] = dict(MODELS["WavLM+NK-A5"], noise_aug=True)
 _CLASSICAL_WAVLM = dict(feature="wavlm", build=None, speaker_norm="neutral", pool_layers=True)
 MODELS["WavLM+NK-SVM"] = dict(_CLASSICAL_WAVLM, classical="svm")
 MODELS["WavLM+NK-GBM"] = dict(_CLASSICAL_WAVLM, classical="gbm")
+# Adım 9: Yeni ön işleme (ses seviyesi normalizasyonu) + ortam artırması (yankı, EQ, gürültü, MP3,
+# seviye), isteğe bağlı CREMA-D. Eğitimleri src/voicemood/multicorpus.py yapar; burada yalnızca
+# kaydedilmiş modelleri yükleyebilmek (load_predictor) için tanımlılar.
+#   R   yalnızca RAVDESS          RC  RAVDESS + CREMA-D
+for _corpora, _tag in [(("ravdess",), "R"), (("ravdess", "cremad"), "RC")]:
+    MODELS[f"WavLM2-{_tag}"] = dict(feature="wavlm2", build=TUNED_HEAD, corpora=_corpora, speaker_norm=None,
+                                    n_seeds=5)
+    MODELS[f"WavLM2-{_tag}+NK"] = dict(MODELS[f"WavLM2-{_tag}"], speaker_norm="neutral")
 
 
 def load_ravdess_features():
@@ -210,7 +220,9 @@ def train_torch_model(spec, X, y, train_idx, val_idx, test_idx, seed, device, ba
         optimizer = AdaBound(model.parameters(), lr=spec["lr"], final_lr=0.1)
     # Cosine zamanlayıcı: öğrenme oranı eğitim boyunca yarım kosinüs eğrisiyle sıfıra iner.
     # Başta büyük adımlarla hızlı öğrenir, sonda küçük adımlarla kararlı bir noktaya yerleşir.
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, spec["epochs"]) if spec.get("cosine") else None
+    # cosine_t_max: son modelde (Adım 8a) epoch sayısı kısaltılsa da öğrenme oranı eğrisi aynı kalsın diye
+    t_max = spec.get("cosine_t_max", spec["epochs"])
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, t_max) if spec.get("cosine") else None
 
     history = fit(model, train_loader, eval_loader, optimizer, spec["epochs"], device, log_every=log_every,
                   select_best=spec["select_best"], patience=spec.get("patience"), augment=spec["augment"],

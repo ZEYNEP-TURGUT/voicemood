@@ -52,6 +52,28 @@ def trim_silence(y, top_db=TOP_DB):
     return trimmed
 
 
+TARGET_DBFS = -36.0    # Adım 9: RAVDESS kayıtlarının (sessizliği kırpılmış) RMS seviyesinin ortancası
+
+
+def normalize_loudness(y, target_dbfs=TARGET_DBFS):
+    """Ses yüksekliği normalizasyonu (Adım 9): Kaydın RMS seviyesini target_dbfs'e getirir.
+
+    Neden? WavLM'in temsilleri sesin seviyesinden etkileniyor: Aynı kaydı 20 dB kısınca
+    temsillerin korelasyonu 0.87'ye, 40 dB kısınca 0.52'ye düştü. Mikrofon kayıtları RAVDESS'ten
+    çok daha yüksek veya alçak olabilir. Her kayıt aynı seviyeye getirilirse bu fark ortadan kalkar.
+
+        RMS = sqrt(mean(y²))         dBFS = 20 · log10(RMS)     (0 dBFS = en yüksek dijital seviye)
+        kazanç = 10^((hedef − mevcut) / 20)
+
+    Sessizlik kırpıldıktan SONRA uygulanır: böylece seviye yalnızca konuşmadan hesaplanır.
+    """
+    rms = float(np.sqrt(np.mean(np.square(y)))) if len(y) else 0.0
+    if rms < 1e-8:                          # tamamen sessiz kayıt: dokunma
+        return y
+    gain = 10 ** ((target_dbfs - 20 * np.log10(rms)) / 20)
+    return np.clip(y * gain, -1.0, 1.0).astype(np.float32)
+
+
 def fix_length(y, sr=SAMPLE_RATE, duration=DURATION):
     """Sesi tam olarak `duration` saniyeye getirir.
 

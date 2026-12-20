@@ -120,3 +120,30 @@ def build_paper_metadata():
 
     columns = ["corpus", "speaker", "gender", "emotion", "path"]
     return pd.concat([ravdess[columns], tess[columns]], ignore_index=True)
+
+
+# --- CREMA-D (Adım 9: ek eğitim verisi) -------------------------------------------------
+# Dosya adı örneği: 1001_DFA_ANG_XX.wav
+#     1001  oyuncu (1001–1091: 48 erkek, 43 kadın, 20–74 yaş)
+#     DFA   cümle (12 farklı İngilizce cümle; ör. DFA = "Don't forget a jacket")
+#     ANG   duygu (6 duygu; 'sakin' ve 'şaşkın' yok)
+#     XX    yoğunluk (LO düşük, MD orta, HI yüksek, XX belirtilmemiş)
+CREMAD_EMOTIONS = {"ANG": "angry", "DIS": "disgust", "FEA": "fearful", "HAP": "happy", "NEU": "neutral",
+                   "SAD": "sad"}
+
+
+def parse_cremad_filename(filename):
+    actor, sentence, emotion, level = Path(filename).stem.split("_")
+    return {"speaker": f"CRE{actor}", "sentence": sentence, "emotion": CREMAD_EMOTIONS[emotion],
+            "intensity": level}
+
+
+def build_cremad_metadata(data_dir=RAW_DIR / "CREMA-D" / "AudioWAV", min_bytes=10_000):
+    """CREMA-D tablosu. min_bytes: Veri setinde birkaç bozuk / boş dosya var (ör. 44 baytlık
+    1076_MTI_SAD_XX.wav); 10 KB'den küçük dosyalar (~0.3 sn'den kısa) atlanır."""
+    rows = []
+    for path in sorted(Path(data_dir).glob("*.wav")):
+        if path.stat().st_size < min_bytes:
+            continue
+        rows.append({**parse_cremad_filename(path.name), "path": str(path.relative_to(RAW_DIR))})
+    return pd.DataFrame(rows).assign(corpus="cremad")
