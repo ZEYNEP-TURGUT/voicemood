@@ -295,8 +295,9 @@ def run_fold(name, features, y, split, seed, device, log_every=0):
 
 
 def artifact_exists(path):
-    """save_artifact ile kaydedilmiş model diskte var mı (.pt veya .joblib)?"""
-    return any(path.with_suffix(suffix).exists() for suffix in (".pt", ".joblib"))
+    """save_artifact ile kaydedilmiş model diskte var mı (.pt veya .joblib, boş olmayan dosya)?"""
+    files = (path.with_suffix(suffix) for suffix in (".pt", ".joblib"))
+    return any(f.exists() and f.stat().st_size > 0 for f in files)
 
 
 def drop_run(rows, model_name, run):

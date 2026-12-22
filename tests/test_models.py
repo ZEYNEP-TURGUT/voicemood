@@ -76,9 +76,11 @@ def test_model_dosyasi_kontrolu(tmp_path):
     assert not artifact_exists(path)
     path.parent.mkdir(parents=True)
     path.with_suffix(".pt").touch()
+    assert not artifact_exists(path)             # yarım kalmış (boş) dosya model sayılmaz
+    path.with_suffix(".pt").write_bytes(b"model")
     assert artifact_exists(path)
     svm = tmp_path / "step5_speaker" / "SVM_run0"
-    svm.with_suffix(".joblib").touch()
+    svm.with_suffix(".joblib").write_bytes(b"model")
     assert artifact_exists(svm)
 
 

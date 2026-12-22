@@ -352,7 +352,8 @@ with tab_results:
         st.subheader("Adım 9: Farklı ortamlara genelleme")
         st.write("Yeni ön işleme (ses seviyesi normalizasyonu), ortam artırması (yankı, mikrofon/EQ, gürültü, MP3, "
                  "seviye) ve ek veri seti (CREMA-D, 91 oyuncu). RAVDESS sütunları görülmemiş oyuncularla 6 tur; "
-                 "TESS eğitimde hiç kullanılmadı (7 duygu, 'sakin' maskelendi).")
+                 "TESS bu modellerin eğitiminde kullanılmadı, yalnızca test içindir (7 duygu, 'sakin' "
+                 "maskelendi). TESS yalnızca makale tekrarında (Adım 3) eğitimde kullanıldı.")
         summary = pd.read_csv(summary_path).set_index("model")
         columns = {"ravdess_kalibrasyonsuz_acc": "RAVDESS genel %", "ravdess_kalibrasyonlu_acc": "RAVDESS kalibrasyonlu %",
                    "tess_kalibrasyonsuz_acc": "TESS genel %", "tess_kalibrasyonlu_acc": "TESS kalibrasyonlu %"}

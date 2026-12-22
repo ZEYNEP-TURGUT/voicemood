@@ -52,7 +52,9 @@ pip install -e .
   CSV'ler vardır ama model ağırlıkları yoktur; bu durumda modeli sonraki adımlarda kullanılan
   eğitimler (konuşmacıdan bağımsız protokol ve Adım 9) otomatik olarak yeniden yapılır.
 - Yeniden eğitim CSV'lerdeki sonuçların üzerine yazar. Repodaki orijinal sonuçlara `git checkout -- results/`
-  ile dönülebilir. Tamamen baştan başlamak için `--fresh` kullanılabilir.
+  ile dönülebilir. `run_experiment.py` tamamen baştan başlamak için `--fresh` seçeneğini alır;
+  `run_multicorpus.py`'de bu seçenek yoktur, baştan başlamak için `results/metrics/step9_multicorpus_*.csv`
+  dosyaları silinir.
 - WavLM modelleri (Adım 5d ve sonrası) `extract_pretrained_features.py` çalıştırılmadan eğitilemez.
 
 ```bash
@@ -108,6 +110,7 @@ python scripts/run_multicorpus.py                                          # 6 t
 python scripts/run_noise_test_v2.py                                        # son modellerin gürültü testi (Adım 6 ile aynı)
 python scripts/fit_temperature.py                                          # Adım 10: güven kalibrasyonu (sıcaklık T)
 python scripts/analyze_confidence.py                                       # Adım 10b: aşırı öğrenme ve aşırı güven analizi
+python scripts/measure_speed.py                                            # arayüzdeki son modelin kayıt başına analiz süresi
 
 # Arayüz
 streamlit run app/streamlit_app.py                                         # tarayıcıda http://localhost:8501

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from voicemood.config import METRICS_DIR, MODELS_DIR, get_device
-from voicemood.experiment import load_predictor, load_ravdess_features, model_inputs
+from voicemood.experiment import artifact_exists, load_predictor, load_ravdess_features, model_inputs
 from voicemood.splits import speaker_folds
 from voicemood.torch_data import encode_labels
 from voicemood.train import compute_metrics
@@ -41,7 +41,7 @@ def main():
 
     for members in ENSEMBLES:
         name = " + ".join(members)
-        if not all((model_dir / f"{m}_run0.pt").exists() for m in members):
+        if not all(artifact_exists(model_dir / f"{m}_run{run}") for m in members for run in range(len(folds))):
             print(f"Atlanıyor (model eksik): {name}")
             continue
         inputs = {m: model_inputs(m, features) for m in members}
