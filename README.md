@@ -1,16 +1,23 @@
 # VoiceMood
 
-Hear the emotion behind the voice: deep learning speech emotion recognition with CNN, LSTM & CNN-LSTM, built to handle unseen speakers and noisy audio. PyTorch · RAVDESS
+Hear the emotion behind the voice: speech emotion recognition that generalizes to unseen speakers, new recording conditions and noisy audio. PyTorch · WavLM · RAVDESS · CREMA-D · TESS
 
 > Yapay Sinir Ağları dersi proje ödevi — *Derin Öğrenme Tabanlı İnsan Sesinden Duygu Tanıma*
 
 ## Amaç
 
-RAVDESS veri setindeki konuşma kayıtlarından 8 duyguyu (nötr, sakin, mutlu, üzgün, kızgın, korkmuş, iğrenmiş, şaşırmış) tanıyan CNN, LSTM ve CNN-LSTM modellerini karşılaştırmak. Modeller yalnızca doğrulukla değil, şu açılardan da değerlendirilir:
+İnsan sesinden 8 duyguyu (nötr, sakin, mutlu, üzgün, kızgın, korkmuş, iğrenmiş, şaşırmış) tanıyan bir sistem
+geliştirmek. Önce referans makalenin Co-LSTM yöntemi yeniden üretildi, ardından sistem eğitimde hiç duymadığı
+insanlarda çalışacak şekilde geliştirildi:
 
-- **Görülmemiş konuşmacılar:** Eğitimde hiç duyulmamış kişilerin seslerinde başarı (konuşmacıdan bağımsız test)
-- **Gürültü dayanıklılığı:** Farklı SNR seviyelerinde performans
-- **Hata analizi:** Hangi duyguların birbiriyle karıştırıldığı
+- **Makale tekrarı:** Makalenin protokolünde %84,87 doğruluk (makalede %86,77)
+- **Konuşmacı sızıntısı:** Rastgele bölme aynı kişiyi hem eğitime hem teste koyar; görülmemiş oyuncularda Co-LSTM %35,90'a düşer
+- **Son model (WavLM2-RC+NK):** Dondurulmuş WavLM temsilleri, nötr kalibrasyon, CREMA-D ile çok kaynaklı eğitim ve ortam artırması
+  - Görülmemiş RAVDESS oyuncularında **%79,24** (UAR %80,34); makalenin rastgele bölmesinde %90,90
+  - Eğitimde kullanılmayan TESS'te nötr kalibrasyonla %73,76
+  - 0 dB beyaz gürültüde %60,3
+- **Güvenilirlik:** Sıcaklık ölçekleme ile güven kalibrasyonu, "emin değilim" eşiği, aşırı öğrenme ve dağılım dışı kayıt analizi
+- **Arayüz:** Mikrofon veya dosya ile çalışan Streamlit uygulaması
 
 Referans makale: Öztürk, Ö. F., & Pashaei, E. (2021). *Konuşmalardaki duygunun evrişimsel LSTM modeli ile tespiti.* DÜMF Mühendislik Dergisi, 12(4), 581–589. [doi:10.24012/dumf.1001914](https://doi.org/10.24012/dumf.1001914)
 
@@ -23,9 +30,9 @@ voicemood/
 ├── app/             # Streamlit arayüzü
 ├── notebooks/       # Sonuçların incelenmesi ve rapor grafikleri (01–08)
 ├── tests/           # Birim testleri (pytest)
-├── docs/            # Yol haritası
 ├── data/            # Veri setleri (GitHub'a yüklenmez, scripts/download_data.py ile indirilir)
-├── models/          # Eğitilmiş ağırlıklar (GitHub'a yüklenmez, scripts/ ile yeniden üretilir)
+├── models/          # Eğitilmiş ağırlıklar (GitHub'a yüklenmez, scripts/ ile yeniden üretilir;
+│                    #   teslim arşivinde arayüzün son modeli models/final_v2_RC/ hazır gelir)
 └── results/         # Metrikler (metrics/*.csv) ve grafikler (figures/*.png)
 ```
 
@@ -37,6 +44,18 @@ source .venv/bin/activate
 pip install -r requirements.txt       # veya birebir aynı sürümler: requirements-lock.txt
 pip install -e .
 ```
+
+## Hızlı başlangıç
+
+`models/final_v2_RC/` klasörü varsa (teslim arşivinde hazır gelir) kurulumdan sonra arayüz eğitim yapmadan çalışır:
+
+```bash
+streamlit run app/streamlit_app.py      # tarayıcıda http://localhost:8501
+```
+
+Mikrofonla kayıt ve dosya yükleme doğrudan çalışır. WavLM modeli ilk çalıştırmada internetten bir kez indirilir.
+Arayüzdeki hazır RAVDESS ve TESS örnekleri için veri setleri (`scripts/download_data.py`) ve çapraz doğrulama
+modelleri gerekir.
 
 ## Kullanım
 
@@ -111,6 +130,7 @@ python scripts/run_noise_test_v2.py                                        # son
 python scripts/fit_temperature.py                                          # Adım 10: güven kalibrasyonu (sıcaklık T)
 python scripts/analyze_confidence.py                                       # Adım 10b: aşırı öğrenme ve aşırı güven analizi
 python scripts/measure_speed.py                                            # arayüzdeki son modelin kayıt başına analiz süresi
+python scripts/run_random_final.py                                         # son model, makalenin rastgele bölmesinde (Adım 4 ile kıyas)
 
 # Arayüz
 streamlit run app/streamlit_app.py                                         # tarayıcıda http://localhost:8501
